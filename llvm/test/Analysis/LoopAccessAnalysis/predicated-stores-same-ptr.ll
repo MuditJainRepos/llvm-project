@@ -425,7 +425,6 @@ exit:
 }
 
 ; Both stores to %gep.a have the same TBAA and one of them is unconditional.
-; TODO: The runtime check between %a and %b is not needed.
 define void @unconditional_and_predicated_stores_same_ptr_same_tbaa(ptr %a, ptr %b, ptr %c, i64 %n) {
 ; CHECK-LABEL: 'unconditional_and_predicated_stores_same_ptr_same_tbaa'
 ; CHECK-NEXT:    loop.header:
@@ -440,20 +439,12 @@ define void @unconditional_and_predicated_stores_same_ptr_same_tbaa(ptr %a, ptr 
 ; CHECK-NEXT:        Comparing group GRP0:
 ; CHECK-NEXT:          %gep.a = getelementptr inbounds i32, ptr %a, i64 %iv
 ; CHECK-NEXT:        Against group GRP1:
-; CHECK-NEXT:          %gep.b = getelementptr inbounds float, ptr %b, i64 %iv
-; CHECK-NEXT:      Check 1:
-; CHECK-NEXT:        Comparing group GRP0:
-; CHECK-NEXT:          %gep.a = getelementptr inbounds i32, ptr %a, i64 %iv
-; CHECK-NEXT:        Against group GRP2:
 ; CHECK-NEXT:          %gep.c = getelementptr inbounds i32, ptr %c, i64 %iv
 ; CHECK-NEXT:      Grouped accesses:
 ; CHECK-NEXT:        Group GRP0:
 ; CHECK-NEXT:          (Low: %a High: ((4 * %n) + %a))
 ; CHECK-NEXT:            Member: {%a,+,4}<nuw><%loop.header>
 ; CHECK-NEXT:        Group GRP1:
-; CHECK-NEXT:          (Low: %b High: ((4 * %n) + %b))
-; CHECK-NEXT:            Member: {%b,+,4}<nuw><%loop.header>
-; CHECK-NEXT:        Group GRP2:
 ; CHECK-NEXT:          (Low: %c High: ((4 * %n) + %c))
 ; CHECK-NEXT:            Member: {%c,+,4}<nuw><%loop.header>
 ; CHECK-EMPTY:
