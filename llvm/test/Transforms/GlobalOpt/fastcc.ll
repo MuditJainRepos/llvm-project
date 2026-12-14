@@ -135,3 +135,27 @@ define internal i32 @constexpr_self_user() addrspace(1) {
   %objsize = call i32 @llvm.objectsize.i32.p0(ptr addrspacecast (ptr addrspace(1) @constexpr_self_user to ptr), i1 false, i1 false, i1 false)
   ret i32 %objsize
 }
+
+; llvm.ptr.annotation returns its pointer operand, so the indirect call can
+; reach @ptr_annotation_used. It must keep the C calling convention.
+define internal i32 @ptr_annotation_used() {
+; CHECK-LABEL: define internal i32 @ptr_annotation_used() {
+; CHECK-NEXT:    ret i32 0
+;
+  ret i32 0
+}
+
+define i32 @call_ptr_annotation_used() {
+; CHECK-LABEL: define i32 @call_ptr_annotation_used() local_unnamed_addr {
+; CHECK-NEXT:    [[DIRECT:%.*]] = call i32 @ptr_annotation_used()
+; CHECK-NEXT:    [[FP:%.*]] = call ptr @llvm.ptr.annotation.p0.p0(ptr @ptr_annotation_used, ptr null, ptr null, i32 0, ptr null)
+; CHECK-NEXT:    [[INDIRECT:%.*]] = call i32 [[FP]]()
+; CHECK-NEXT:    [[SUM:%.*]] = add i32 [[DIRECT]], [[INDIRECT]]
+; CHECK-NEXT:    ret i32 [[SUM]]
+;
+  %direct = call i32 @ptr_annotation_used()
+  %fp = call ptr @llvm.ptr.annotation.p0.p0(ptr @ptr_annotation_used, ptr null, ptr null, i32 0, ptr null)
+  %indirect = call i32 %fp()
+  %sum = add i32 %direct, %indirect
+  ret i32 %sum
+}

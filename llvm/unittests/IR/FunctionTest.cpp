@@ -724,4 +724,43 @@ TEST(FunctionTest, NoIPAInterposable) {
   EXPECT_FALSE(M->getFunction("bar")->isDefinitionExact());
 }
 
+TEST(FunctionTest, HasAddressTakenAssumeLikeCalls) {
+  LLVMContext Ctx;
+  std::unique_ptr<Module> M = parseIR(Ctx, R"(
+    @str = private constant [2 x i8] c"a\00"
+    @slot = global ptr addrspace(1) null
+
+    define internal void @ptr_annot_unused() { ret void }
+    define internal void @ptr_annot_used() { ret void }
+    define internal void @cast_ptr_annot_unused() { ret void }
+    define internal void @cast_ptr_annot_used() { ret void }
+    define internal void @var_annot() { ret void }
+    define internal void @objectsize_used() { ret void }
+
+    define i64 @user() {
+      %a = call ptr @llvm.ptr.annotation.p0.p0(ptr @ptr_annot_unused, ptr @str, ptr @str, i32 0, ptr null)
+      %b = call ptr @llvm.ptr.annotation.p0.p0(ptr @ptr_annot_used, ptr @str, ptr @str, i32 0, ptr null)
+      call void %b()
+      %c = call ptr addrspace(1) @llvm.ptr.annotation.p1.p0(ptr addrspace(1) addrspacecast (ptr @cast_ptr_annot_unused to ptr addrspace(1)), ptr @str, ptr @str, i32 0, ptr null)
+      %d = call ptr addrspace(1) @llvm.ptr.annotation.p1.p0(ptr addrspace(1) addrspacecast (ptr @cast_ptr_annot_used to ptr addrspace(1)), ptr @str, ptr @str, i32 0, ptr null)
+      store ptr addrspace(1) %d, ptr @slot
+      call void @llvm.var.annotation.p0.p0(ptr @var_annot, ptr @str, ptr @str, i32 0, ptr null)
+      %e = call i64 @llvm.objectsize.i64.p0(ptr @objectsize_used, i1 false, i1 false, i1 false)
+      ret i64 %e
+    }
+  )");
+  ASSERT_TRUE(M);
+
+  // Other assume-like calls are ignored, even if their result is used.
+  EXPECT_FALSE(M->getFunction("var_annot")->hasAddressTaken());
+  EXPECT_FALSE(M->getFunction("objectsize_used")->hasAddressTaken());
+
+  // llvm.ptr.annotation returns its pointer operand, so it is never ignored,
+  // even if its result is unused.
+  EXPECT_TRUE(M->getFunction("ptr_annot_unused")->hasAddressTaken());
+  EXPECT_TRUE(M->getFunction("ptr_annot_used")->hasAddressTaken());
+  EXPECT_TRUE(M->getFunction("cast_ptr_annot_unused")->hasAddressTaken());
+  EXPECT_TRUE(M->getFunction("cast_ptr_annot_used")->hasAddressTaken());
+}
+
 } // end namespace
